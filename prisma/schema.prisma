@@ -1,0 +1,83 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Tabel inti bersama / Account (users)
+model User {
+  id             Int              @id @default(autoincrement())
+  name           String
+  email          String           @unique
+  passwordHash   String           @map("password_hash")
+  bio            String?          @db.Text
+  createdAt      DateTime         @default(now()) @map("created_at")
+  recipes        Recipe[]
+  recentlyViewed RecentlyViewed[]
+
+  @@map("users")
+}
+
+// Tabel Rafi (Home): categories
+model Category {
+  id      Int      @id @default(autoincrement())
+  name    String   @unique
+  recipes Recipe[]
+
+  @@map("categories")
+}
+
+// Tabel inti bersama: recipes
+model Recipe {
+  id              Int              @id @default(autoincrement())
+  userId          Int?             @map("user_id")
+  mealdbId        String?          @unique @map("mealdb_id")
+  categoryId      Int?             @map("category_id")
+  name            String
+  imageUrl        String?          @map("image_url")
+  area            String?
+  cookTimeMinutes Int?             @map("cook_time_minutes")
+  servings        Int?
+  videoUrl        String?          @map("video_url")
+  isPublic        Boolean          @default(true) @map("is_public")
+  createdAt       DateTime         @default(now()) @map("created_at")
+
+  user           User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
+  category       Category?        @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  steps          RecipeStep[]
+  recentlyViewed RecentlyViewed[]
+
+  @@index([userId])
+  @@index([categoryId])
+  @@map("recipes")
+}
+
+// Tabel Rafi (Home): recipe_steps
+model RecipeStep {
+  id          Int    @id @default(autoincrement())
+  recipeId    Int    @map("recipe_id")
+  stepNumber  Int    @map("step_number")
+  instruction String @db.Text
+
+  recipe Recipe @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+
+  @@unique([recipeId, stepNumber])
+  @@map("recipe_steps")
+}
+
+// Tabel Rafi (Home): recently_viewed
+model RecentlyViewed {
+  userId   Int      @map("user_id")
+  recipeId Int      @map("recipe_id")
+  viewedAt DateTime @default(now()) @map("viewed_at")
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  recipe Recipe @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+
+  @@id([userId, recipeId])
+  @@index([userId, viewedAt(sort: Desc)])
+  @@map("recently_viewed")
+}
